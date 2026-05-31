@@ -1,0 +1,20 @@
+# Flutter/Dart
+build/
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+pubspec.lock
+
+# Android
+android/.gradle/
+android/local.properties
+android/app/protobuf/
+*.apk
+*.aar
+*.generated
+
+# Outils/OS
+.DS_Store
+.idea/
+.vscode/

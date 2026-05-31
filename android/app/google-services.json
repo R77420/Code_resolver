@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "631336621228",
+    "project_id": "code-route-ia",
+    "storage_bucket": "code-route-ia.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:631336621228:android:24515ed27d8c2a6a407b09",
+        "android_client_info": {
+          "package_name": "com.coderoute.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_IhABQXyD_heWREzrgz-zetoJifLjo7k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
