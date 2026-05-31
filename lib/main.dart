@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'services/screen_capture_service.dart';
 import 'services/ai_analyzer_service.dart';
+import 'services/notification_service.dart';
 import 'models/analysis_result.dart';
 
 void main() {
@@ -60,27 +62,32 @@ class _MainScreenState extends State<MainScreen> {
       _statusText = 'Demande de permission...';
     });
 
-    final permission = await _captureService.requestPermission();
-    if (!permission) {
-      _setError('Permission MediaProjection refusée');
-      return;
+    if (Platform.isAndroid) {
+      final permission = await _captureService.requestPermission();
+      if (!permission) {
+        _setError('Permission MediaProjection refusée');
+        return;
+      }
+
+      await _captureService.startForegroundService();
+      await _captureService.startCapture();
+
+      setState(() => _statusText = 'Capture active');
+
+      await FlutterOverlayWindow.showOverlay(
+        height: 160,
+        width: 340,
+        alignment: OverlayAlignment.bottomCenter,
+        flag: OverlayFlag.defaultFlag,
+        enableDrag: true,
+        positionGravity: PositionGravity.auto,
+        overlayTitle: 'Code Route IA',
+        overlayContent: 'Analyse QCM en cours',
+      );
+    } else {
+      await NotificationService.initialize();
+      setState(() => _statusText = 'Capture active (iOS)');
     }
-
-    await _captureService.startForegroundService();
-    await _captureService.startCapture();
-
-    setState(() => _statusText = 'Capture active');
-
-    await FlutterOverlayWindow.showOverlay(
-      height: 160,
-      width: 340,
-      alignment: OverlayAlignment.bottomCenter,
-      flag: OverlayFlag.defaultFlag,
-      enableDrag: true,
-      positionGravity: PositionGravity.auto,
-      overlayTitle: 'Code Route IA',
-      overlayContent: 'Analyse QCM en cours',
-    );
 
     _captureService.startPeriodicCapture(
       interval: const Duration(seconds: 3),
@@ -94,7 +101,9 @@ class _MainScreenState extends State<MainScreen> {
       _statusText = 'Analyse...';
     });
 
-    await FlutterOverlayWindow.shareData({'type': 'loading'});
+    if (Platform.isAndroid) {
+      await FlutterOverlayWindow.shareData({'type': 'loading'});
+    }
 
     final result = await _aiService.analyzeScreenshot(imageBytes: frameBytes);
 
@@ -105,17 +114,27 @@ class _MainScreenState extends State<MainScreen> {
       _statusText = 'Capture active - $_framesAnalyzed analyses';
     });
 
-    await FlutterOverlayWindow.shareData({
-      if (result.success) ...{
-        'type': 'result',
-        'answer': result.answer,
-        'question': result.question,
-        'explanation': result.explanation,
-      } else ...{
-        'type': 'error',
-        'message': result.errorMessage ?? 'Erreur inconnue',
-      },
-    });
+    if (Platform.isIOS) {
+      if (result.success) {
+        await NotificationService.showResult(
+          id: _framesAnalyzed,
+          answer: result.answer,
+          explanation: result.explanation,
+        );
+      }
+    } else {
+      await FlutterOverlayWindow.shareData({
+        if (result.success) ...{
+          'type': 'result',
+          'answer': result.answer,
+          'question': result.question,
+          'explanation': result.explanation,
+        } else ...{
+          'type': 'error',
+          'message': result.errorMessage ?? 'Erreur inconnue',
+        },
+      });
+    }
   }
 
   void _setError(String message) {
@@ -128,7 +147,9 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _stopCapture() async {
     if (_state == AppState.idle) return;
     await _captureService.stopForegroundService();
-    await FlutterOverlayWindow.closeOverlay();
+    if (Platform.isAndroid) {
+      await FlutterOverlayWindow.closeOverlay();
+    }
     setState(() {
       _state = AppState.idle;
       _statusText = 'Arrêté';
