@@ -30,27 +30,34 @@ class AnalysisResult {
   }
 
   factory AnalysisResult.fromGeminiResponse(String response) {
-    final question = _extractField(response, 'QUESTION');
-    final answer = _extractField(response, 'BONNE_REPONSE');
-    final explanation = _extractField(response, 'EXPLICATION');
+    // Format: "RÉPONSES: A, D | EXPLICATION: texte"
+    String answer = '';
+    String explanation = '';
+
+    final pipeIndex = response.indexOf('|');
+    if (pipeIndex != -1) {
+      final left = response.substring(0, pipeIndex);
+      final right = response.substring(pipeIndex + 1);
+      answer = _extractAfterColon(left);
+      explanation = _extractAfterColon(right);
+    } else {
+      // Fallback : pas de pipe, on cherche juste RÉPONSES ou RÉPONSE
+      answer = _extractAfterColon(response);
+    }
 
     return AnalysisResult(
       rawText: response,
-      question: question,
+      question: '',
       answer: answer,
       explanation: explanation,
       timestamp: DateTime.now(),
     );
   }
 
-  static String _extractField(String text, String fieldName) {
-    final pattern = RegExp('$fieldName\\s*:\\s*(.+?)(?=\\n|\\r|\\Z)',
-        caseSensitive: false, dotAll: false);
-    final match = pattern.firstMatch(text);
-    if (match != null) {
-      return match.group(1)?.trim() ?? '';
-    }
-    return '';
+  static String _extractAfterColon(String text) {
+    final colonIndex = text.indexOf(':');
+    if (colonIndex == -1) return text.trim();
+    return text.substring(colonIndex + 1).trim();
   }
 
   @override

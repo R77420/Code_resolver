@@ -39,7 +39,7 @@ class _OverlayScreenState extends State<OverlayScreen> {
   void initState() {
     super.initState();
     _subscription = FlutterOverlayWindow.overlayListener.listen(_onData);
-    FlutterOverlayWindow.sendDataToFlutter({'type': 'ready'});
+    FlutterOverlayWindow.shareData({'type': 'ready'});
   }
 
   @override

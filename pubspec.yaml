@@ -2,30 +2,28 @@ name: code_route_ia
 description: Application d'aide au Code de la Route par capture d'écran et IA
 publish_to: 'none'
 version: 1.0.0+1
-
 environment:
   sdk: ^3.4.0
   flutter: '>=3.22.0'
-
 dependencies:
   flutter:
     sdk: flutter
-
-  firebase_core: any
-  firebase_ai: any
-  firebase_app_check: any
-  firebase_auth: any
-  cloud_firestore: any
-
+  firebase_core: ^4.9.0
+  firebase_ai: ^3.12.1
+  firebase_auth: ^6.5.1
+  cloud_firestore: ^6.5.0
   flutter_overlay_window: any
   flutter_local_notifications: any
-
   crypto: any
-
+  photo_manager: ^3.3.0
+  mailer: ^6.1.0
+  flutter_dotenv: ^5.2.1
+  intl: ^0.19.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
-
 flutter:
   uses-material-design: true
+  assets:
+    - .env
