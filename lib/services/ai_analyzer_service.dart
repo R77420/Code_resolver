@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/analysis_result.dart';
 
@@ -26,13 +25,6 @@ class AIAnalyzerService {
     );
   }
 
-  static Future<void> initializeAppCheck() async {
-    await FirebaseAppCheck.instance.activate(
-      androidProvider: AndroidProvider.playIntegrity,
-      appleProvider: AppleProvider.deviceCheck,
-    );
-  }
-
   String _hashImage(Uint8List bytes) {
     return sha256.convert(bytes).toString();
   }
@@ -45,20 +37,12 @@ class AIAnalyzerService {
     required Uint8List imageBytes,
     String? customPrompt,
   }) async {
-    const defaultPrompt = '''
-Tu es un expert du Code de la route français. Analyse cette capture d'écran de QCM.
-
-Instructions strictes :
-1. Identifie la question et toutes les propositions de réponse (lettres A, B, C, D).
-2. Si l'image contient un panneau, un carrefour, une signalisation ou une situation de conduite, analyse-la visuellement.
-3. Détermine la ou les bonnes réponses selon le Code de la route français en vigueur.
-4. Ne réponds QUE si tu es certain de la réponse. Sinon, indique "INCERTAIN".
-
-Format de réponse STRICT (chaque champ sur une nouvelle ligne) :
-QUESTION: [texte complet de la question]
-BONNE_REPONSE: [lettre(s) et texte complet de la bonne réponse]
-EXPLICATION: [explication en 15 mots maximum]
-''';
+    const defaultPrompt =
+        'Cette image contient une question de code de la route français avec plusieurs '
+        'propositions (A, B, C, D ou cases à cocher). Identifie TOUTES les bonnes réponses '
+        'et explique brièvement pourquoi en 1-2 phrases. '
+        'Réponds en français avec ce format exact : '
+        'RÉPONSES: [ex: A, C] | EXPLICATION: [explication]';
 
     final prompt = customPrompt ?? defaultPrompt;
 
@@ -82,6 +66,8 @@ EXPLICATION: [explication en 15 mots maximum]
       }
     }
 
+    print('[AIAnalyzer] Début analyse — image: ${imageBytes.length} octets');
+
     try {
       final response = await _model.generateContent([
         Content.multi([
@@ -91,11 +77,15 @@ EXPLICATION: [explication en 15 mots maximum]
       ]);
 
       final text = response.text;
+      print('[AIAnalyzer] Réponse reçue: $text');
+
       if (text == null || text.isEmpty) {
+        print('[AIAnalyzer] Erreur: réponse vide');
         return AnalysisResult.error('Aucune réponse de l\'IA');
       }
 
       final result = AnalysisResult.fromGeminiResponse(text);
+      print('[AIAnalyzer] Résultat parsé — réponse: "${result.answer}" | succès: ${result.success}');
 
       if (uid != null) {
         await _saveToCache(imageHash, text);
@@ -104,6 +94,7 @@ EXPLICATION: [explication en 15 mots maximum]
 
       return result;
     } catch (e) {
+      print('[AIAnalyzer] Exception: $e');
       return AnalysisResult.error('Erreur API Gemini : $e');
     }
   }

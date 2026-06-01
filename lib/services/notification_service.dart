@@ -52,7 +52,7 @@ class NotificationService {
 
     await _plugin.show(
       id,
-      answer,
+      '📝 Réponses: $answer',
       explanation ?? '',
       details,
     );
