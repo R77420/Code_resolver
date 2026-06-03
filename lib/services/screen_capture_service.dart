@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:image/image.dart' as img;
 
 class ScreenCaptureService {
   Timer? _timer;
@@ -18,7 +19,7 @@ class ScreenCaptureService {
   }) async {
     _isRunning = true;
     _lastScreenshot = await _getLatestScreenshot();
-    print('[ScreenCapture] Démarrage — dernier screenshot connu: ${_lastScreenshot?.id ?? "aucun"}');
+    print('[ScreenCapture] Démarrage — dernier connu: ${_lastScreenshot?.id ?? "aucun"}');
 
     _timer = Timer.periodic(const Duration(seconds: 2), (_) async {
       if (!_isRunning) return;
@@ -28,13 +29,34 @@ class ScreenCaptureService {
       if (_lastScreenshot == null || latest.id != _lastScreenshot!.id) {
         print('[ScreenCapture] Nouveau screenshot: ${latest.id}');
         _lastScreenshot = latest;
-        final bytes = await latest.originBytes;
-        if (bytes != null && bytes.isNotEmpty) {
-          print('[ScreenCapture] Image: ${bytes.length} octets — envoi IA');
-          onNewScreenshot(bytes);
+        final raw = await latest.originBytes;
+        if (raw != null && raw.isNotEmpty) {
+          final compressed = await _compress(raw);
+          onNewScreenshot(compressed);
         }
       }
     });
+  }
+
+  Future<Uint8List> _compress(Uint8List raw) async {
+    final before = raw.length;
+    var decoded = img.decodeImage(raw);
+    if (decoded == null) {
+      print('[ScreenCapture] Impossible de décoder l\'image, envoi brut');
+      return raw;
+    }
+    // Redimensionne si plus large que 1024px
+    if (decoded.width > 1024 || decoded.height > 1024) {
+      decoded = img.copyResize(
+        decoded,
+        width: decoded.width > decoded.height ? 1024 : -1,
+        height: decoded.height >= decoded.width ? 1024 : -1,
+      );
+    }
+    final result = Uint8List.fromList(img.encodeJpg(decoded, quality: 70));
+    final after = result.length;
+    print('[ScreenCapture] Compression: ${(before / 1024).toStringAsFixed(0)} KB → ${(after / 1024).toStringAsFixed(0)} KB');
+    return result;
   }
 
   Future<AssetEntity?> _getLatestScreenshot() async {
@@ -53,7 +75,6 @@ class ScreenCaptureService {
         break;
       }
     }
-    // Fallback : premier album de la liste
     target ??= albums.isNotEmpty ? albums.first : null;
     if (target == null) return null;
 

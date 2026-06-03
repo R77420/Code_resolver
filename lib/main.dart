@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'firebase_options.dart';
 import 'screens/access_code_screen.dart';
 import 'screens/history_screen.dart';
@@ -19,6 +20,13 @@ void main() async {
     );
   }
   await NotificationService.initialize();
+
+  // Demande explicite de permission iOS en release
+  final granted = await FlutterLocalNotificationsPlugin()
+      .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+      ?.requestPermissions(alert: true, badge: true, sound: true);
+  print('[Notifications] Permission accordée: $granted');
+
   runApp(const CodeRouteApp());
 }
 
@@ -120,11 +128,14 @@ class _MainScreenState extends State<MainScreen> {
         reponses: result.answer,
         explication: result.explanation,
       );
+      print('[Notification] Appel notification service — réponse="${result.answer}" explication="${result.explanation}"');
       await NotificationService.showResult(
         id: _questionsAnalyzed,
         answer: result.answer,
         explanation: result.explanation,
       );
+    } else {
+      print('[Notification] Résultat échoué — pas de notification. Erreur: ${result.errorMessage}');
     }
   }
 

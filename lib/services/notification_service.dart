@@ -8,20 +8,42 @@ class NotificationService {
   static Future<void> initialize() async {
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
-      requestBadgePermission: false,
+      requestBadgePermission: true,
       requestSoundPermission: true,
+      defaultPresentAlert: true,
+      defaultPresentBadge: true,
+      defaultPresentSound: true,
     );
 
     const initSettings = InitializationSettings(
-      android: androidSettings,
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: iosSettings,
     );
 
-    await _plugin.initialize(initSettings);
+    await _plugin.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: (NotificationResponse response) {
+        print('[Notification] Tap sur notification: ${response.payload}');
+      },
+    );
+
+    // Demande explicite de permission iOS
+    final iosImpl = _plugin
+        .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>();
+    if (iosImpl != null) {
+      final granted = await iosImpl.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      print('[Notification] Permission iOS accordée: $granted');
+    }
+
     _initialized = true;
+    print('[Notification] Service initialisé');
   }
 
   static Future<void> showResult({
@@ -31,30 +53,36 @@ class NotificationService {
   }) async {
     await initialize();
 
-    const androidDetails = AndroidNotificationDetails(
-      'code_route_answers',
-      'Réponses du Code de la Route',
-      channelDescription: 'Notifications des réponses QCM',
-      importance: Importance.high,
-      priority: Priority.high,
-    );
-
     const iosDetails = DarwinNotificationDetails(
       presentAlert: true,
-      presentBadge: false,
+      presentBadge: true,
       presentSound: true,
+      interruptionLevel: InterruptionLevel.active,
     );
 
     const details = NotificationDetails(
-      android: androidDetails,
+      android: AndroidNotificationDetails(
+        'code_route_answers',
+        'Réponses du Code de la Route',
+        channelDescription: 'Notifications des réponses QCM',
+        importance: Importance.max,
+        priority: Priority.max,
+      ),
       iOS: iosDetails,
     );
 
-    await _plugin.show(
-      id,
-      '📝 Réponses: $answer',
-      explanation ?? '',
-      details,
-    );
+    final title = '📝 Réponses: $answer';
+    final body = explanation ?? '';
+    print('[Notification] Envoi id=$id: "$title" | "$body"');
+
+    // Délai 1 seconde pour éviter les problèmes de timing en release
+    await Future.delayed(const Duration(seconds: 1));
+
+    try {
+      await _plugin.show(id, title, body, details);
+      print('[Notification] show() OK');
+    } catch (e) {
+      print('[Notification] Erreur show(): $e');
+    }
   }
 }
